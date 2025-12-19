@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Background Color Picker with Kelvin & RGB</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      transition: background-color 0.3s ease;
+    }
+
+    /* Compact dark control panel at the top */
+    .panel {
+      position: fixed;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.85);
+      color: #f5f5f5;
+      padding: 8px 12px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+      font-size: 12px;
+      max-width: 720px;
+      width: calc(100% - 20px);
+      z-index: 1000;
+    }
+
+    h1 {
+      margin: 0 0 6px 0;
+      font-size: 14px;
+      text-align: left;
+    }
+
+    .section {
+      margin-bottom: 8px;
+    }
+
+    .section-title {
+      font-weight: bold;
+      margin-bottom: 4px;
+      font-size: 11px;
+      opacity: 0.9;
+    }
+
+    label {
+      font-weight: bold;
+      margin-right: 6px;
+    }
+
+    input[type="color"] {
+      width: 40px;
+      height: 24px;
+      border: 1px solid #555;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+
+    .hex-display {
+      font-family: monospace;
+      font-weight: bold;
+      margin-left: 6px;
+    }
+
+    .kelvin-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .kelvin-buttons button {
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid #555;
+      background: #222;
+      color: #eee;
+      cursor: pointer;
+      font-size: 11px;
+    }
+
+    .kelvin-buttons button:hover {
+      background: #333;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 4px;
+      gap: 4px;
+    }
+
+    .slider-row span {
+      display: inline-block;
+      width: 14px;
+      font-weight: bold;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+    }
+
+    .slider-value {
+      width: 28px;
+      text-align: right;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <h1>Background Color Controls</h1>
+
+    <!-- Basic color input -->
+    <div class="section">
+      <div class="section-title">Color Picker</div>
+      <label for="bgColorPicker">Color:</label>
+      <input type="color" id="bgColorPicker" value="#ffffff">
+      <span class="hex-display" id="hexDisplay">#FFFFFF</span>
+    </div>
+
+    <!-- Kelvin presets -->
+    <div class="section">
+      <div class="section-title">Kelvin Presets</div>
+      <div class="kelvin-buttons">
+        <button data-k="2700">2700K</button>
+        <button data-k="3000">3000K</button>
+        <button data-k="4000">4000K</button>
+        <button data-k="5000">5000K</button>
+        <button data-k="6500">6500K</button>
+        <button data-k="10000">10000K</button>
+      </div>
+    </div>
+
+    <!-- RGB sliders -->
+    <div class="section">
+      <div class="section-title">RGB Fine Tuning</div>
+
+      <div class="slider-row">
+        <span>R</span>
+        <input type="range" id="rSlider" min="0" max="255" value="255">
+        <span id="rValue" class="slider-value">255</span>
+      </div>
+
+      <div class="slider-row">
+        <span>G</span>
+        <input type="range" id="gSlider" min="0" max="255" value="255">
+        <span id="gValue" class="slider-value">255</span>
+      </div>
+
+      <div class="slider-row">
+        <span>B</span>
+        <input type="range" id="bSlider" min="0" max="255" value="255">
+        <span id="bValue" class="slider-value">255</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const colorInput = document.getElementById('bgColorPicker');
+    const hexDisplay = document.getElementById('hexDisplay');
+
+    const rSlider = document.getElementById('rSlider');
+    const gSlider = document.getElementById('gSlider');
+    const bSlider = document.getElementById('bSlider');
+
+    const rValue = document.getElementById('rValue');
+    const gValue = document.getElementById('gValue');
+    const bValue = document.getElementById('bValue');
+
+    const kelvinButtons = document.querySelectorAll('.kelvin-buttons button');
+
+    function clampChannel(v) {
+      return Math.max(0, Math.min(255, Math.round(v)));
+    }
+
+    function componentToHex(c) {
+      const hex = clampChannel(c).toString(16);
+      return hex.length === 1 ? '0' + hex : hex;
+    }
+
+    function rgbToHex(r, g, b) {
+      return '#' + componentToHex(r) + componentToHex(g) + componentToHex(b);
+    }
+
+    function hexToRgb(hex) {
+      hex = hex.replace('#', '');
+      if (hex.length === 3) {
+        hex = hex.split('').map(x => x + x).join('');
+      }
+      const intVal = parseInt(hex, 16);
+      return {
+        r: (intVal >> 16) & 255,
+        g: (intVal >> 8) & 255,
+        b: intVal & 255
+      };
+    }
+
+    // Approximate Kelvin (1000K–40000K) to RGB conversion
+    function kelvinToRGB(kelvin) {
+      let temp = kelvin / 100;
+      let red, green, blue;
+
+      if (temp <= 66) {
+        red = 255;
+        green = 99.4708025861 * Math.log(temp) - 161.1195681661;
+        if (temp <= 19) {
+          blue = 0;
+        } else {
+          blue = 138.5177312231 * Math.log(temp - 10) - 305.0447927307;
+        }
+      } else {
+        red = 329.698727446 * Math.pow(temp - 60, -0.1332047592);
+        green = 288.1221695283 * Math.pow(temp - 60, -0.0755148492);
+        blue = 255;
+      }
+
+      return {
+        r: clampChannel(red),
+        g: clampChannel(green),
+        b: clampChannel(blue)
+      };
+    }
+
+    function applyRGB(r, g, b) {
+      const hex = rgbToHex(r, g, b);
+      document.body.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+
+      // Sync UI
+      colorInput.value = hex;
+      hexDisplay.textContent = hex.toUpperCase();
+
+      rSlider.value = r;
+      gSlider.value = g;
+      bSlider.value = b;
+
+      rValue.textContent = r;
+      gValue.textContent = g;
+      bValue.textContent = b;
+    }
+
+    // When user picks a color with the color input
+    colorInput.addEventListener('input', () => {
+      const { r, g, b } = hexToRgb(colorInput.value);
+      applyRGB(r, g, b);
+    });
+
+    // When user changes RGB sliders
+    function onSliderChange() {
+      const r = parseInt(rSlider.value, 10);
+      const g = parseInt(gSlider.value, 10);
+      const b = parseInt(bSlider.value, 10);
+      applyRGB(r, g, b);
+    }
+
+    rSlider.addEventListener('input', onSliderChange);
+    gSlider.addEventListener('input', onSliderChange);
+    bSlider.addEventListener('input', onSliderChange);
+
+    // When user clicks a Kelvin preset
+    kelvinButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const kelvin = parseInt(btn.getAttribute('data-k'), 10);
+        const { r, g, b } = kelvinToRGB(kelvin);
+        applyRGB(r, g, b);
+      });
+    });
+
+    // Initialize with the default color input value
+    (function init() {
+      const { r, g, b } = hexToRgb(colorInput.value);
+      applyRGB(r, g, b);
+    })();
+  </script>
+</body>
+</html>
